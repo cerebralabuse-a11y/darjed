@@ -247,32 +247,34 @@
     function computeRoomStats(students, ratings, roomId, myVoterId) {
       if (!students || !students.length) return [];
       const roomRatings = (ratings || []).filter(r => r.roomId === roomId);
-      const globalScores = roomRatings.map(r => r.score ?? TIER_VALUE[r.tier] ?? 5);
-      const globalMean = globalScores.length ? globalScores.reduce((a, b) => a + b, 0) / globalScores.length : 6.0;
-      const M = 4;
 
-      const stats = students.map(s => {
-        const sr = roomRatings.filter(r => r.studentId === s.id);
-        const v = sr.length;
-        const eff = sr.map(r => r.score ?? TIER_VALUE[r.tier] ?? 5);
-        const avg = v ? eff.reduce((a, b) => a + b, 0) / v : 0;
-        const weighted = v ? ((v / (v + M)) * avg + (M / (v + M)) * globalMean) : globalMean * 0.7;
+      const stats = students.map((s, existingOrder) => {
+        const studentRatings = roomRatings.filter(r => r.studentId === s.id);
+        const votes = studentRatings.length;
+        const totalPoints = studentRatings.reduce((total, r) => total + (TIER_VALUE[r.tier] ?? 0), 0);
+        const averageScore = votes ? totalPoints / votes : 0;
         const tierCounts = TIERS.reduce((acc, t) => ({ ...acc, [t]: 0 }), {});
-        sr.forEach(r => { if (tierCounts[r.tier] !== undefined) tierCounts[r.tier] += 1; });
-        
+        studentRatings.forEach(r => { if (tierCounts[r.tier] !== undefined) tierCounts[r.tier] += 1; });
+
         let dominant = "C";
-        if (weighted >= 8.5) dominant = "S";
-        else if (weighted >= 7.0) dominant = "A";
-        else if (weighted >= 5.5) dominant = "B";
-        else if (weighted >= 3.8) dominant = "C";
-        else if (weighted >= 2.0) dominant = "D";
+        if (averageScore >= 8.5) dominant = "S";
+        else if (averageScore >= 7.0) dominant = "A";
+        else if (averageScore >= 5.5) dominant = "B";
+        else if (averageScore >= 3.8) dominant = "C";
+        else if (averageScore >= 2.0) dominant = "D";
         else dominant = "F";
 
-        const myRating = sr.find(r => r.voterId === myVoterId) || null;
-        return { ...s, votes: v, weighted, avg, tierCounts, dominant, myRating };
+        const myRating = studentRatings.find(r => r.voterId === myVoterId) || null;
+        return { ...s, votes, totalPoints, averageScore, tierCounts, dominant, myRating, existingOrder };
       });
 
-      return stats.sort((a, b) => b.weighted - a.weighted);
+      return stats.sort((a, b) =>
+        b.averageScore - a.averageScore ||
+        b.tierCounts.S - a.tierCounts.S ||
+        b.tierCounts.A - a.tierCounts.A ||
+        b.votes - a.votes ||
+        a.existingOrder - b.existingOrder
+      );
     }
 
     const DATA_STUDENTS = [{"id": "s1", "name": "Aditya Prakash Rajage", "cgpa": "8.27", "gender": "male", "skills": ["Python", "Java", "HTML", "CSS", "MySQL"], "certs": "HP Certifications", "tag": "Tech Architect", "color": "#D64125", "avatar": "./images/aditya rajage.png"}, {"id": "s2", "name": "Yesh Jayvant Matekar", "cgpa": "8.40", "gender": "male", "skills": ["Python", "ML", "PyTorch", "TensorFlow", "OpenCV"], "certs": "HP-Generative AI, Learnathon, UAI", "tag": "AI / ML Prodigy", "color": "#2F6B4F", "avatar": "./images/yash matekar.png"}, {"id": "s3", "name": "Siddhesh Sachin Durgude", "cgpa": "7.50", "gender": "male", "skills": ["Virtual Reality", "AR", "React", "Unity", "IoT"], "certs": "Edx hp", "tag": "VR / AR Builder", "color": "#3D5A80", "avatar": "./images/siddesh durgude.png"}, {"id": "s4", "name": "Atharva Chandrakant Raut", "cgpa": "7.60", "gender": "male", "skills": ["Python", "Java", "Tensorflow", "Vercel", "SciKit"], "certs": "AIML, Edx Hp", "tag": "Full Stack ML", "color": "#E8A63D", "avatar": "./images/atharva raut.png"}, {"id": "s5", "name": "Tanuj Shishir Salve", "cgpa": "7.00", "gender": "male", "skills": ["Python", "C++", "JavaScript", "SQL", "Figma"], "certs": "Tata Cybersecurity, HP GenAI", "tag": "Cyber & UI Guy", "color": "#6B5B4D", "avatar": "./images/tanuj salve.png"}, {"id": "s6", "name": "Vedant Prakash Shelke", "cgpa": "6.51", "gender": "male", "skills": ["Python", "HTML"], "certs": "AIML", "tag": "Code Crafter", "color": "#8E44AD", "avatar": "./images/vedant shelke.png"}, {"id": "s7", "name": "Aayush Manoj Soni", "cgpa": "7.10", "gender": "male", "skills": ["C++", "Python", "Java", "Figma"], "certs": "AIML, Web Dev, Hp eSports", "tag": "Gamer & Dev", "color": "#16A085", "avatar": "./images/aayush soni.png"}, {"id": "s8", "name": "Akanksha Ankush Sankpal", "cgpa": "NA", "gender": "female", "skills": ["HTML", "CSS"], "certs": "HTML", "tag": "Design Enthusiast", "color": "#E67E22", "avatar": "./images/akansha sankpal.png"}, {"id": "s9", "name": "Chinmay Mangesh Rahate", "cgpa": "7.56", "gender": "male", "skills": ["Python", "Java", "Unity", "Figma", "C++"], "certs": "Web Dev, AIML, HP eSports", "tag": "Game & Web Dev", "color": "#C0392B", "avatar": "./images/chinmay rahate.png"}, {"id": "s10", "name": "Kundan Netke", "cgpa": "6.80", "gender": "male", "skills": ["TypeScript", "Supabase", "Firebase", "SQL"], "certs": "AI, Database", "tag": "Backend Specialist", "color": "#27AE60", "avatar": "./images/kundan netke.png"}, {"id": "s11", "name": "Sanket Shrishail Udageri", "cgpa": "6.30", "gender": "male", "skills": ["Python", "Java", "HTML", "CSS", "Javascript"], "certs": "AI, Database", "tag": "Web Craftsman", "color": "#2980B9", "avatar": "./images/sanket udageri.png"}, {"id": "s12", "name": "Ayush Sudhir Koshti", "cgpa": "7.00", "gender": "male", "skills": ["Java", "C", "Python", "HTML", "DevOps"], "certs": "Web development, DevOps", "tag": "DevOps Explorer", "color": "#D35400", "avatar": "./images/ayush koshti.png"}, {"id": "s13", "name": "Ajinkya Sukhdev Jadhav", "cgpa": "6.00", "gender": "male", "skills": ["PCB Design", "3D Modeling", "UI/UX", "AIML"], "certs": "Research & Analysis PCB, AIML", "tag": "Hardware & 3D Magician", "color": "#7F8C8D", "avatar": "./images/ajinkya jadhav.png"}, {"id": "s14", "name": "Nihar Rajendra Patil", "cgpa": "7.07", "gender": "male", "skills": ["Python", "C++", "C programming"], "certs": "AI/ML Geodata Analysis", "tag": "Core Programmer", "color": "#1ABC9C", "avatar": "./images/nihar patil.png"}, {"id": "s15", "name": "Pranay Gaikwad", "cgpa": "7.39", "gender": "male", "skills": ["Blockchain", "Game Dev", "C++", "SQL"], "certs": "CryptoGuard, Game Design, HP Garage", "tag": "Blockchain & Game Guru", "color": "#9B59B6", "avatar": "./images/pranay gaikwad.png"}, {"id": "s16", "name": "Rasika More", "cgpa": "7.80", "gender": "female", "skills": ["Flutter", "Python", "CSS", "Java"], "certs": "Mobile App Development - Flutter", "tag": "Flutter Virtuoso", "color": "#E91E63", "avatar": "./images/rasika more.png"}, {"id": "s17", "name": "Aayush Rajendra Auti", "cgpa": "7.34", "gender": "male", "skills": ["DSA", "DBMS", "Python", "C++"], "certs": "Generative AI", "tag": "DSA Crusher", "color": "#34495E", "avatar": "./images/aayush auti.png"}, {"id": "s18", "name": "Amey Sawant", "cgpa": "8.02", "gender": "male", "skills": ["HTML", "CSS", "Javascript", "Java", "Python"], "certs": "AIML", "tag": "Web Master", "color": "#009688", "avatar": "./images/amey sawant.png"}, {"id": "s19", "name": "Arpit Monga", "cgpa": "7.53", "gender": "male", "skills": ["Kotlin", "Android", "Linux", "Firebase"], "certs": "Data Analysis, Android Kotlin", "tag": "Android Maverick", "color": "#FF5722", "avatar": "./images/arpit monga.png"}, {"id": "s20", "name": "Harshada Sargar", "cgpa": "8.10", "gender": "female", "skills": ["UI UX", "AIML", "Testing", "C"], "certs": "Artificial Intelligence", "tag": "UI/UX & Quality Lead", "color": "#673AB7", "avatar": "./images/harshada sargar.png"}, {"id": "s21", "name": "Krutuja Kamble", "cgpa": "7.92", "gender": "female", "skills": ["PHP", "JavaScript", "Python", "Java"], "certs": "Web Development Certificate", "tag": "Full Stack Engineer", "color": "#3F51B5", "avatar": "./images/krutuja kamble.png"}, {"id": "s22", "name": "Parth Bhoir", "cgpa": "7.34", "gender": "male", "skills": ["Flask", "Firebase", "Kotlin", "C++"], "certs": "Data Analysis, Android Kotlin", "tag": "Flask & App Dev", "color": "#4CAF50", "avatar": "./images/parth bhoir.png"}, {"id": "s23", "name": "Soham Patil", "cgpa": "7.26", "gender": "male", "skills": ["Arduino UNO", "Raspberry Pi", "Debian", "Python"], "certs": "AI Fluency: Framework", "tag": "IoT & Hardware Hacker", "color": "#FF9800", "avatar": "./images/soham patil.png"}, {"id": "s24", "name": "Vipul Khakye", "cgpa": "7.09", "gender": "male", "skills": ["AI Prompting", "Python", "Java", "C++"], "certs": "AI Prompting, Productivity", "tag": "AI Prompt Master", "color": "#795548", "avatar": "./images/vipul khakye.png"}, {"id": "s25", "name": "Yash Sangale", "cgpa": "NA", "gender": "male", "skills": ["React", "JavaScript", "CSS", "C++"], "certs": "Frontend Core", "tag": "React Specialist", "color": "#607D8B", "avatar": "./images/yash sangale.png"}, {"id": "s26", "name": "Payal Dhanawade", "cgpa": "7.68", "gender": "female", "skills": ["Figma", "Cloud Computing", "SQL", "Java"], "certs": "Cloud Fundamentals, GenAI HP", "tag": "Cloud & UI Pro", "color": "#E91E63", "avatar": "./images/payal dhanawade.png"}, {"id": "s27", "name": "Aarti Dadasaheb Pawar", "cgpa": "7.79", "gender": "female", "skills": ["AutoCAD", "Azure AI", "Python", "Database"], "certs": "Azure AI, HP Gaming", "tag": "Azure & CAD Engineer", "color": "#9C27B0", "avatar": "./images/aarti pawar.png"}, {"id": "s28", "name": "Samruddhi Vinod Kapse", "cgpa": "8.13", "gender": "female", "skills": ["AutoCAD", "SQL", "C++", "Azure AI"], "certs": "Azure AI, HP Gaming, Database", "tag": "High Rank Achiever", "color": "#00BCD4", "avatar": "./images/samruddhi kapse.png"}, {"id": "s29", "name": "Prerna Rajendra Mundhe", "cgpa": "NA", "gender": "female", "skills": ["Data Visualisation", "Jupyter", "SQL", "AutoCAD"], "certs": "6 HP Certs, Data Analytics", "tag": "Data Viz Wizard", "color": "#8BC34A", "avatar": "./images/prerna mundhe.png"}, {"id": "s30", "name": "Vedika Vadaye", "cgpa": "7.00", "gender": "female", "skills": ["Frontend", "Agile", "UI/UX", "Figma"], "certs": "Agile, HP edX, UI/UX", "tag": "Agile Frontend Leader", "color": "#CDDC39", "avatar": "./images/vedika vadaye.png"}, {"id": "s31", "name": "Joyce Antony Rajan", "cgpa": "7.84", "gender": "male", "skills": ["FastAPI", "Spring Boot", "Node.js", "Angular"], "certs": "HTML & CSS, APIs", "tag": "API Engine Master", "color": "#FFC107", "avatar": "./images/joyse rajan.png"}, {"id": "s32", "name": "Aryan Vivek Bajad", "cgpa": "6.30", "gender": "male", "skills": ["Spring Boot", "Tailwind", "SQL", "Java"], "certs": "Database, Java, CSS", "tag": "Tailwind & Java Dev", "color": "#FF5722", "avatar": "./images/aryan bajad.png"}, {"id": "s33", "name": "Kajal Jitendra Prasad", "cgpa": "7.50", "gender": "female", "skills": ["Express.js", "MongoDB", "AWS", "Angular"], "certs": "Full Stack REST APIs", "tag": "AWS Cloud & MERN", "color": "#03A9F4", "avatar": "./images/kajal prasad.png"}, {"id": "s34", "name": "Abhirath Vitthal Raner", "cgpa": "6.87", "gender": "male", "skills": ["Docker", "Django", "Cloud Computing", "OOP"], "certs": "Fullstack, AI, Django, SQL", "tag": "Docker & Cloud Ninja", "color": "#009688", "avatar": "./images/abhirat raner.png"}, {"id": "s35", "name": "Atharva Balkrishna Potdar", "cgpa": "7.40", "gender": "male", "skills": ["Angular", "JavaScript", "Python", "Java"], "certs": "Java Certification", "tag": "Angular & Script Dev", "color": "#673AB7", "avatar": "./images/athrva potdar.png"}, {"id": "s36", "name": "Abhay Jambukar", "cgpa": "7.28", "gender": "male", "skills": ["Game Design", "Esports", "Blockchain", "Python"], "certs": "Game Dev with Blockchain", "tag": "Esports & Game Master", "color": "#E65100", "avatar": "./images/Abhay Jambukar.png"}, {"id": "s37", "name": "Lovely Kumari", "cgpa": "7.68", "gender": "female", "skills": ["Android Dev", "GenAI", "MySQL", "Git"], "certs": "HP LIFE Generative AI, Android", "tag": "GenAI & Android Ace", "color": "#C2185B", "avatar": "./images/Lovely Kumari.png"}, {"id": "s38", "name": "Karan Sameer Aher", "cgpa": "5.70", "gender": "male", "skills": ["Python", "Java", "JavaScript", "CSS"], "certs": "Python Specialist", "tag": "Script Tinkerer", "color": "#455A64", "avatar": "./images/Karan Sameer Aher.png"}, {"id": "s39", "name": "Nikhil Hemraj Tembhurne", "cgpa": "6.10", "gender": "male", "skills": ["Esports Management", "Python", "Java"], "certs": "HP Esports Management", "tag": "Esports Strategist", "color": "#512DA8", "avatar": "./images/Nikhil Hemraj Tembhurne.png"}, {"id": "s40", "name": "Abhishek Suhas Ghadge", "cgpa": "7.40", "gender": "male", "skills": ["Django", "React.js", "Firebase", "Android"], "certs": "Linux, Android Kotlin, C++", "tag": "React & Django Pro", "color": "#1976D2", "avatar": "./images/Abhishek Suhas Ghadge.png"}, {"id": "s41", "name": "Aviraj Ravindra Shinde", "cgpa": "8.07", "gender": "male", "skills": ["Power BI", "Pandas", "NumPy", "Seaborn"], "certs": "Deloitte Data Analytics", "tag": "Data Science Leader", "color": "#00796B", "avatar": "./images/Aviraj Ravindra Shinde.png"}, {"id": "s42", "name": "Chinmay Santosh Takle", "cgpa": "6.51", "gender": "male", "skills": ["Python", "Artificial Intelligence"], "certs": "Artificial Intelligence", "tag": "AI Explorer", "color": "#D84315", "avatar": "./images/CHINMAY SANTOSH TAKLE.png"}, {"id": "s43", "name": "Raghav Vijay Jadhav", "cgpa": "7.70", "gender": "male", "skills": ["Next.js", "Node.js", "PostgreSQL", "Supabase"], "certs": "Full Stack Java, HP Gaming", "tag": "Next.js & Postgres Wizard", "color": "#2E7D32", "avatar": "./images/Raghav Vijay Jadhav.png"}, {"id": "s44", "name": "Swapnil Ingle", "cgpa": "8.02", "gender": "male", "skills": ["FastAPI", "OpenCV", "Flask", "Supabase"], "certs": "Tata IT Intern, Learnathon UAI", "tag": "Computer Vision Beast", "color": "#303F9F", "avatar": "./images/Swapnil Ingle.png"}, {"id": "s45", "name": "Manas Anand Londhe", "cgpa": "7.20", "gender": "male", "skills": ["MongoDB", "MySQL", "SQLite", "Python"], "certs": "Database Mastery", "tag": "Multi-DB Expert", "color": "#C62828", "avatar": "./images/Manas Anand Londhe.png"}, {"id": "s46", "name": "Shreya Madhukar Patil", "cgpa": "7.95", "gender": "female", "skills": ["Android Studio", "Figma", "Game Dev", "Java"], "certs": "Game Dev, Learnathon, UAI", "tag": "Creative Studio Star", "color": "#AD1457", "avatar": "./images/Shreya Madhukar Patil.png"}, {"id": "s47", "name": "Yogita Singh", "cgpa": "6.78", "gender": "female", "skills": ["Solidworks", "Java", "CSS"], "certs": "Solidworks Certification", "tag": "3D CAD & Java Enthusiast", "color": "#4E342E", "avatar": "./images/Yogita Singh.png"}, {"id": "s48", "name": "Aryan Sonkar", "cgpa": "7.90", "gender": "male", "skills": ["Next.js", "Streamlit", "SpringBoot", "Tailwind"], "certs": "UI/UX, CSS, JS, Python", "tag": "Modern Stack Virtuoso", "color": "#00838F", "avatar": "./images/Aryan Sonkar.png"}, {"id": "s49", "name": "Priya Phoolchand Bharti", "cgpa": "7.60", "gender": "female", "skills": ["Cloud Computing", "Full-Stack", "OOP", "Game Dev"], "certs": "Game Development Pro", "tag": "Cloud & Game Architect", "color": "#1565C0", "avatar": "./images/Priya Phoolchand Bharti.png"}, {"id": "s50", "name": "Jay Kamlesh Panchal", "cgpa": "6.00", "gender": "male", "skills": ["React", "Figma", "SQL", "Python"], "certs": "HTML, CSS, Python", "tag": "React UI Creator", "color": "#558B2F", "avatar": "./images/Jay Kamlesh Panchal.png"}, {"id": "s51", "name": "Samiksha Rajesh Pimpalkar", "cgpa": "6.75", "gender": "female", "skills": ["Figma", "Angular", "UI/UX Design", "MySQL"], "certs": "Azure AI, HP edX", "tag": "UI/UX & Design Visionary", "color": "#6A1B9A", "avatar": "./images/Samiksha Rajesh Pimpalkar.png"}];
@@ -843,7 +845,7 @@
               <div>
                 <div className="text-[10px] font-bold text-[#94a3b8] uppercase">Score</div>
                 <div className="font-display font-extrabold text-sm text-[#2563eb]">
-                  {stat && stat.weighted ? stat.weighted.toFixed(1) : "6.0"}<span className="text-[10px] text-[#94a3b8]">/10</span>
+                  {stat ? stat.averageScore.toFixed(1) : "0.0"}<span className="text-[10px] text-[#94a3b8]">/10</span>
                 </div>
               </div>
             </div>
@@ -949,7 +951,7 @@
             </span>
           </div>
           <div className="text-xs text-[#64748b] mb-4">
-            Live weighted tier ranking across 51 students
+            Live tier ranking across 51 students
           </div>
 
           {/* Search Box */}
@@ -1067,7 +1069,7 @@
 
           <div className="text-right shrink-0">
             <div className="font-extrabold text-xs text-[#1e293b]">
-              {student.weighted ? student.weighted.toFixed(1) : "6.0"}
+              {student.averageScore.toFixed(1)}
             </div>
             <div className="text-[9px] text-[#94a3b8]">/10</div>
           </div>
@@ -1263,7 +1265,7 @@
                   </div>
                   <div>
                     <div className="font-display font-extrabold text-sm text-[#1e293b]">
-                      {student.weighted ? student.weighted.toFixed(1) : "6.0"} / 10.0
+                      {student.averageScore.toFixed(1)} / 10.0
                     </div>
                     <div className="text-[10px] text-[#64748b]">
                       {student.votes || 0} Peer Ratings
