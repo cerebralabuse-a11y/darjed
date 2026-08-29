@@ -14,6 +14,7 @@
     rel="stylesheet">
   <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <style>
     :root {
@@ -28,7 +29,7 @@
       --sl-text: #18181B;
       --sl-text-sec: #68666F;
       --sl-text-muted: #9A98A1;
-      
+
       /* Supporting Accent Colours */
       --sl-yellow: #FFD83D;
       --sl-pink: #F58BB5;
@@ -36,14 +37,16 @@
       --sl-mint: #91D9A8;
     }
 
-    *, *::before, *::after {
+    *,
+    *::before,
+    *::after {
       box-sizing: border-box;
     }
 
     body {
       margin: 0;
       background-color: var(--sl-bg);
-      background-image: 
+      background-image:
         radial-gradient(rgba(142, 124, 242, 0.25) 1px, transparent 1px),
         radial-gradient(rgba(142, 124, 242, 0.25) 1px, var(--sl-bg) 1px);
       background-size: 24px 24px;
@@ -226,19 +229,65 @@
     }
 
     /* AI Slopes Tier Badges & Buttons */
-    .sl-tier-S { background: #FDE2EE; color: #D91C5C; border: 1px solid #F9A8C9; }
-    .sl-tier-A { background: #FFF3B3; color: #B25900; border: 1px solid #FFE785; }
-    .sl-tier-B { background: #D5F5E0; color: #137A3E; border: 1px solid #A4E5BB; }
-    .sl-tier-C { background: #EDE9FE; color: #6D5CE7; border: 1px solid #DCD5FE; }
-    .sl-tier-D { background: #D9EBFD; color: #1B65B5; border: 1px solid #ABCFF8; }
-    .sl-tier-F { background: #F3F3F4; color: #52525B; border: 1px solid #E5E3E8; }
+    .sl-tier-S {
+      background: #FDE2EE;
+      color: #D91C5C;
+      border: 1px solid #F9A8C9;
+    }
 
-    .tier-s { color: #D91C5C; }
-    .tier-a { color: #B25900; }
-    .tier-b { color: #137A3E; }
-    .tier-c { color: #6D5CE7; }
-    .tier-d { color: #1B65B5; }
-    .tier-f { color: #52525B; }
+    .sl-tier-A {
+      background: #FFF3B3;
+      color: #B25900;
+      border: 1px solid #FFE785;
+    }
+
+    .sl-tier-B {
+      background: #D5F5E0;
+      color: #137A3E;
+      border: 1px solid #A4E5BB;
+    }
+
+    .sl-tier-C {
+      background: #EDE9FE;
+      color: #6D5CE7;
+      border: 1px solid #DCD5FE;
+    }
+
+    .sl-tier-D {
+      background: #D9EBFD;
+      color: #1B65B5;
+      border: 1px solid #ABCFF8;
+    }
+
+    .sl-tier-F {
+      background: #F3F3F4;
+      color: #52525B;
+      border: 1px solid #E5E3E8;
+    }
+
+    .tier-s {
+      color: #D91C5C;
+    }
+
+    .tier-a {
+      color: #B25900;
+    }
+
+    .tier-b {
+      color: #137A3E;
+    }
+
+    .tier-c {
+      color: #6D5CE7;
+    }
+
+    .tier-d {
+      color: #1B65B5;
+    }
+
+    .tier-f {
+      color: #52525B;
+    }
 
     /* Custom Scrollbar */
     ::-webkit-scrollbar {
@@ -262,6 +311,7 @@
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
+
     .no-scrollbar {
       -ms-overflow-style: none;
       scrollbar-width: none;
@@ -381,6 +431,9 @@
         <polyline points="8 6 2 12 8 18" />
       </svg>
     );
+
+    const NEXT_PUBLIC_SUPABASE_URL = window.NEXT_PUBLIC_SUPABASE_URL || "https://yatnptunnrzfjmiqveuk.supabase.co";
+    const NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = window.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable__dyxO1DZoJI6xbVXh88d4Q_acBBPGn1";
 
     const DEFAULT_ROOMS = [
       { id: "humour", name: "Humour & Wit", iconType: "smile", desc: "Comic timing, banter & meme authority" },
@@ -576,6 +629,80 @@
         };
       }, [myVoterId]);
 
+      // Fetch fresh ratings from server API
+      const fetchLatestRatings = async () => {
+        try {
+          const ratingsResponse = await fetch("/api/ratings");
+          if (!ratingsResponse.ok) return;
+          const ratingsResult = await ratingsResponse.json();
+
+          const loadedRatings = (ratingsResult || []).map(r => ({
+            id: String(r.id),
+            studentId: r.student_id,
+            roomId: r.room_id,
+            voterId: r.voter_uuid,
+            tier: r.tier,
+            score: Number(r.score),
+            ts: r.created_at
+          }));
+
+          setRatings(loadedRatings);
+        } catch (err) {
+          console.error("Failed to fetch latest ratings:", err);
+        }
+      };
+
+      // Set up single Supabase Realtime subscription for live rankings updates
+      useEffect(() => {
+        if (!window.supabase || typeof window.supabase.createClient !== "function") {
+          console.warn("Supabase client library not loaded. Realtime updates disabled.");
+          return;
+        }
+
+        let channel = null;
+
+        try {
+          const supabaseClient = window.supabase.createClient(
+            NEXT_PUBLIC_SUPABASE_URL,
+            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+          );
+
+          channel = supabaseClient
+            .channel('ratings-live')
+            .on(
+              'postgres_changes',
+              {
+                event: '*',
+                schema: 'public',
+                table: 'ratings'
+              },
+              async (payload) => {
+                console.log('Realtime event received from Supabase ratings table:', payload);
+                await fetchLatestRatings();
+              }
+            )
+            .subscribe((status, err) => {
+              if (status === 'SUBSCRIBED') {
+                console.log('Successfully subscribed to Supabase Realtime ratings channel.');
+              } else if (err) {
+                console.warn('Supabase Realtime subscription error/status:', status, err);
+              }
+            });
+        } catch (err) {
+          console.error("Error creating Supabase Realtime subscription:", err);
+        }
+
+        return () => {
+          if (channel && window.supabase) {
+            try {
+              channel.unsubscribe();
+            } catch (e) {
+              // Ignore cleanup error
+            }
+          }
+        };
+      }, []);
+
       const roomStats = useMemo(() => {
         return computeRoomStats(allStudents, ratings, activeRoomId, myVoterId);
       }, [allStudents, ratings, activeRoomId, myVoterId]);
@@ -720,7 +847,7 @@
         }
       }
 
-      const myList = roomStats.filter(s => s.myRating);      return (
+      const myList = roomStats.filter(s => s.myRating); return (
         <div className="w-full flex-1 flex flex-col relative overflow-hidden bg-[#FAF9FC] sm:rounded-[28px] border border-[#E5E3E8] sm:shadow-[0_8px_32px_rgba(30,25,50,0.08)] p-5">
 
           {/* Top DARJED Header - AI Slopes Style */}
@@ -766,8 +893,8 @@
                     setCurrentIndex(0);
                   }}
                   className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${isActive
-                      ? "bg-[#6D5CE7] text-white shadow-sm"
-                      : "bg-[#FFFFFF] text-[#68666F] border border-[#E5E3E8] hover:bg-[#F3F3F4]"
+                    ? "bg-[#6D5CE7] text-white shadow-sm"
+                    : "bg-[#FFFFFF] text-[#68666F] border border-[#E5E3E8] hover:bg-[#F3F3F4]"
                     }`}
                 >
                   <span className={isActive ? "text-white" : "text-[#8E7CF2]"}>
@@ -859,8 +986,8 @@
                     key={item.id}
                     onClick={() => setTab(item.id)}
                     className={`flex-1 py-2 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-semibold transition-all cursor-pointer ${isActive
-                        ? "bg-[#EDE9FE] text-[#6D5CE7] font-bold"
-                        : "text-[#68666F] hover:text-[#18181B]"
+                      ? "bg-[#EDE9FE] text-[#6D5CE7] font-bold"
+                      : "text-[#68666F] hover:text-[#18181B]"
                       }`}
                   >
                     <IconComp size={18} />
