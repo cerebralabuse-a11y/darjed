@@ -529,8 +529,11 @@
       const [myVoterId, setMyVoterId] = useState(null);
       const [loading, setLoading] = useState(true);
       const [error, setError] = useState(null);
+      const [showCompletionModal, setShowCompletionModal] = useState(false);
 
       const activeRoom = rooms.find(r => r.id === activeRoomId) || rooms[0] || DEFAULT_ROOMS[0];
+      const currentRoomIdx = rooms.findIndex(r => r.id === activeRoomId);
+      const nextRoom = rooms.length ? rooms[(currentRoomIdx + 1) % rooms.length] : DEFAULT_ROOMS[0];
 
       // Create/recover one anonymous browser identity.
       useEffect(() => {
@@ -721,6 +724,33 @@
       const currentStudent = allStudents[safeIndex] || allStudents[0];
       const currentStudentStat = roomStats.find(s => s.id === currentStudent?.id);
 
+      function handleNextProfile() {
+        if (currentIndex === allStudents.length - 1) {
+          const myRatingsInRoom = ratings.filter(r => r.voterId === myVoterId && r.roomId === activeRoomId);
+          const ratedIds = new Set(myRatingsInRoom.map(r => r.studentId));
+          const allRated = allStudents.length > 0 && allStudents.every(s => ratedIds.has(s.id));
+          if (allRated) {
+            console.log('[FINAL RATING CHECK] On last profile navigation, section complete -> Opening completion modal');
+            console.log('[COMPLETION MODAL] Opening completion modal');
+            setShowCompletionModal(true);
+            return;
+          }
+        }
+        setCurrentIndex(i => (i + 1) % allStudents.length);
+      }
+
+      function handleNextSection() {
+        setActiveRoomId(nextRoom.id);
+        setCurrentIndex(0);
+        setTab("rate");
+        setShowCompletionModal(false);
+      }
+
+      function handleSeeRankings() {
+        setTab("rankings");
+        setShowCompletionModal(false);
+      }
+
       async function handleRate(tier, score) {
         if (!currentStudent || !myVoterId) return;
 
@@ -737,12 +767,15 @@
           ts: new Date().toISOString()
         };
 
-        setRatings(prev => [
-          ...prev.filter(r => !(r.voterId === myVoterId && r.studentId === currentStudent.id && r.roomId === activeRoomId)),
+        const updatedRatings = [
+          ...ratings.filter(r => !(r.voterId === myVoterId && r.studentId === currentStudent.id && r.roomId === activeRoomId)),
           optimisticRating
-        ]);
+        ];
 
+        setRatings(updatedRatings);
         setFlash(tier);
+
+        let allRated = false;
 
         try {
           const response = await fetch("/api/rating", {
@@ -764,19 +797,43 @@
           }
 
           const saved = result.rating;
+          const savedRating = {
+            id: String(saved.id),
+            studentId: saved.student_id,
+            roomId: saved.room_id,
+            voterId: saved.voter_uuid,
+            tier: saved.tier,
+            score: Number(saved.score),
+            ts: saved.created_at
+          };
 
           setRatings(prev => [
             ...prev.filter(r => !(r.voterId === myVoterId && r.studentId === currentStudent.id && r.roomId === activeRoomId)),
-            {
-              id: String(saved.id),
-              studentId: saved.student_id,
-              roomId: saved.room_id,
-              voterId: saved.voter_uuid,
-              tier: saved.tier,
-              score: Number(saved.score),
-              ts: saved.created_at
-            }
+            savedRating
           ]);
+
+          const sectionProfiles = allStudents;
+          const previousRatings = updatedRatings.filter(
+            r => r.voterId === myVoterId && r.roomId === activeRoomId && r.studentId !== savedRating.studentId
+          );
+          const updatedRatingsAfterSave = [...previousRatings, savedRating];
+          const ratedIds = new Set(updatedRatingsAfterSave.map(r => r.studentId));
+          const previouslyRatedIds = new Set(previousRatings.map(r => r.studentId));
+
+          allRated = sectionProfiles.length > 0 &&
+            sectionProfiles.every(s => ratedIds.has(s.id));
+
+          console.log(
+            `[FINAL RATING CHECK] room: ${activeRoomId}, student: ${currentStudent.id}, total section profiles: ${sectionProfiles.length}, previously rated: ${previouslyRatedIds.size}, including new rating: ${ratedIds.size}, completed: ${allRated}`
+          );
+
+          if (allRated) {
+            console.log('[COMPLETION MODAL] Opening completion modal');
+            setShowCompletionModal(true);
+          } else {
+            const missing = sectionProfiles.filter(s => !ratedIds.has(s.id)).map(s => s.name || s.id);
+            console.log('[COMPLETION MODAL] Not complete — missing profiles:', missing);
+          }
 
           setError(null);
         } catch (err) {
@@ -790,7 +847,13 @@
         setTimeout(() => {
           setFlash(null);
           setShowScoreSlider(false);
-          setCurrentIndex(i => (i + 1) % allStudents.length);
+          if (!allRated) {
+            if (currentIndex === allStudents.length - 1) {
+              setCurrentIndex(0);
+            } else {
+              setCurrentIndex(i => i + 1);
+            }
+          }
         }, 350);
       }
 
@@ -891,6 +954,7 @@
                   onClick={() => {
                     setActiveRoomId(r.id);
                     setCurrentIndex(0);
+                    setShowCompletionModal(false);
                   }}
                   className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${isActive
                     ? "bg-[#6D5CE7] text-white shadow-sm"
@@ -933,7 +997,7 @@
                 showScore={showScoreSlider}
                 setShowScore={setShowScoreSlider}
                 onRate={handleRate}
-                onNext={() => setCurrentIndex(i => (i + 1) % allStudents.length)}
+                onNext={handleNextProfile}
                 onPrev={() => setCurrentIndex(i => (i - 1 + allStudents.length) % allStudents.length)}
                 onOpenProfile={() => setSelectedStudent(currentStudentStat || currentStudent)}
               />
@@ -1016,6 +1080,16 @@
               student={selectedStudent}
               room={activeRoom}
               onClose={() => setSelectedStudent(null)}
+            />
+          )}
+
+          {showCompletionModal && (
+            <NeuCompletionModal
+              room={activeRoom}
+              nextRoom={nextRoom}
+              onClose={() => setShowCompletionModal(false)}
+              onNextSection={handleNextSection}
+              onSeeRankings={handleSeeRankings}
             />
           )}
 
@@ -1713,6 +1787,96 @@
                 Create Room
               </button>
             </form>
+          </div>
+        </div>
+      );
+    }
+
+    /* AI SLOPES SECTION COMPLETION MODAL */
+    function NeuCompletionModal({ room, nextRoom, onClose, onNextSection, onSeeRankings }) {
+      return (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs"
+          onClick={onClose}
+        >
+          {/* Modal Card */}
+          <div
+            className="relative w-full max-w-[370px] bg-gradient-to-b from-[#FFF5F8] via-[#FAF5FF] to-[#FCE7F3] rounded-[28px] p-6 shadow-2xl border-2 border-[#F472B6]/60 overflow-hidden"
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Dashed Inner Border */}
+            <div className="absolute inset-2.5 rounded-[22px] border-2 border-dashed border-[#F472B6]/40 pointer-events-none" />
+
+            {/* Corner Decorative Accents */}
+            <div className="absolute top-4 left-4 text-[#EC4899]/30 pointer-events-none">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
+              </svg>
+            </div>
+            <div className="absolute bottom-4 right-4 text-[#A855F7]/30 pointer-events-none">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
+              </svg>
+            </div>
+
+            {/* Top Bar: Close Icon (Top-Left) and Cat Mascot (Top-Right) */}
+            <div className="relative z-10 flex items-center justify-between mb-2">
+              {/* Top-Left Close Icon */}
+              <button
+                onClick={onClose}
+                className="w-8 h-8 rounded-full bg-white/80 border border-[#F472B6]/40 flex items-center justify-center text-[#DB2777] hover:bg-white hover:scale-105 active:scale-95 cursor-pointer shadow-xs transition-all"
+                title="Close popup"
+              >
+                <IconClose size={15} />
+              </button>
+
+              {/* Top-Right Cat Logo Mascot */}
+              <div className="w-14 h-14 relative flex items-center justify-center">
+                <img
+                  src="./images/cat.png"
+                  alt="Cat Mascot"
+                  className="w-14 h-14 object-contain drop-shadow-md rotate-3"
+                />
+              </div>
+            </div>
+
+            {/* Main Content Body */}
+            <div className="relative z-10 flex flex-col items-center text-center mt-1">
+              {/* Soft Badge */}
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-[#FCE7F3] text-[#BE185D] border border-[#FBCFE8] mb-3 shadow-xs">
+                <IconSparkle size={13} />
+                <span>SECTION COMPLETE!</span>
+              </div>
+
+              <h3 className="font-display font-extrabold text-xl text-[#831843] mb-2 leading-tight">
+                All Profiles Reviewed!
+              </h3>
+
+              <p className="text-xs text-[#9D174D] font-medium leading-relaxed mb-6 max-w-[280px]">
+                You've finished reviewing all profiles in this section!
+              </p>
+
+              {/* Action Buttons */}
+              <div className="w-full space-y-2.5">
+                {/* Next Section Button */}
+                <button
+                  onClick={onNextSection}
+                  className="w-full py-3 px-4 rounded-xl font-display font-extrabold text-xs text-white bg-gradient-to-r from-[#EC4899] to-[#8B5CF6] hover:from-[#DB2777] hover:to-[#7C3AED] shadow-md hover:shadow-lg active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>Next Section: {nextRoom ? nextRoom.name : "Next"}</span>
+                  <IconChevronRight size={16} />
+                </button>
+
+                {/* See Rankings Button */}
+                <button
+                  onClick={onSeeRankings}
+                  className="w-full py-2.5 px-4 rounded-xl font-display font-bold text-xs text-[#831843] bg-white/90 border border-[#F472B6]/40 hover:bg-[#FCE7F3] hover:text-[#9F1239] active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                >
+                  <IconTrophy size={15} />
+                  <span>See Rankings</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       );
