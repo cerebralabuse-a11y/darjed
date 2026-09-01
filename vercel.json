@@ -1,7 +1,2 @@
 {
-  "functions": {
-    "api/[...path].js": {
-      "maxDuration": 10
-    }
-  }
 }
