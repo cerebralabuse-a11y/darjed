@@ -1,78 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title></title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title></title>
 
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500&display=swap');
-
-  html, body {
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    background: #000000;
-    overflow: hidden;
-  }
-
-  body {
-    min-height: 100vh;
-    min-height: 100dvh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .wrap {
-    max-width: 620px;
-    padding: 32px;
-    box-sizing: border-box;
-    opacity: 0;
-    transform: translateY(6px);
-    animation: rise 900ms ease-out forwards;
-  }
-
-  @keyframes rise {
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  p {
-    font-family: 'Newsreader', Georgia, serif;
-    font-style: italic;
-    font-weight: 400;
-    font-size: clamp(17px, 2.1vw, 21px);
-    line-height: 1.65;
-    color: rgba(255, 255, 255, 0.82);
-    margin: 0 0 22px 0;
-  }
-
-  p:last-of-type {
-    margin-bottom: 0;
-  }
-
-  .sign {
-    margin-top: 34px;
-    font-family: 'Inter', sans-serif;
-    font-style: normal;
-    font-size: 13px;
-    letter-spacing: 0.03em;
-    color: rgba(255, 255, 255, 0.4);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .wrap { opacity: 1; transform: none; animation: none; }
-  }
-</style>
+  <style>
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background: #000000;
+      overflow: hidden;
+    }
+  </style>
 </head>
 
 <body>
-  <div class="wrap">
-    <p>We created this website purely for fun and entertainment, with no intention of breaching anyone's privacy, harming anyone, or making anyone uncomfortable. It was meant only for our class and was never intentionally shared outside it, as we wanted to keep it as an internal activity.</p>
-    <p>However, after realizing that some people may have felt uncomfortable or offended by it, we felt that taking the website down was the right thing to do. We respect everyone's privacy and feelings, and decided to remove it ourselves rather than let it cause any further discomfort.</p>
-    <p>And with that, our extremely unofficial ranking committee has been permanently dissolved.</p>
-    <p class="sign">Peace out.</p>
-  </div>
 </body>
 </html>
